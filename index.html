@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>N-Queens Visualizer</title>
+    <style>
+    body {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        min-height: 100vh;
+        margin: 0;
+        font-family: 'Roboto', sans-serif;
+        background-color: #f5f5f5;
+    }
+    .container {
+        text-align: center;
+        background-color: #ffffff;
+        padding: 20px;
+        border-radius: 10px;
+        box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        max-width: 600px;
+        margin: 0 auto;
+    }
+    .board {
+        display: grid;
+        gap: 2px;
+        justify-content: center;
+        margin-top: 20px;
+        background-color: #add8e6;
+        padding: 10px;
+        border-radius: 5px;
+    }
+    .cell {
+        width: 50px;
+        height: 50px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 24px;
+        background-color: #ffffff;
+        transition: all 0.3s ease;
+    }
+    .black {
+        background-color: #003366;
+        color: white;
+    }
+    .white {
+        background-color: white;
+    }
+    .queen {
+        color: #000000;
+    }
+    .considering {
+        background-color: #4a90e2 !important;
+        color: white !important;
+        transform: scale(1.1);
+        box-shadow: 0 0 15px rgba(74, 144, 226, 0.6);
+    }
+    .rejected {
+        background-color: #e74c3c !important;
+        color: white !important;
+        animation: blink 0.6s ease-in-out;
+    }
+    @keyframes blink {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.3; }
+    }
+
+    .controls {
+        margin-bottom: 20px;
+    }
+    .speed-control {
+        margin: 0 10px;
+    }
+    .speed-control label {
+        margin-right: 5px;
+    }
+    </style>
+</head>
+<body> 
+    <div class="container">
+        <h1>N-Queens Visualizer</h1>
+        <div class="controls">
+            <label for="boardSize">Select Board Size: </label>
+            <input type="number" id="boardSize" min="4" max="20" value="8" class="speed-control">
+            <label for="speed">Speed: </label>
+            <input type="range" id="speed" min="100" max="1000" value="500" class="speed-control">
+            <span id="speedValue">500ms</span>
+            <br><br>
+            <button id="startButton">Start Visualization</button>
+            <button id="resetButton">Reset</button>
+        </div>
+        <div id="board" class="board"></div>
+    </div>
+    
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            let boardSize = 8;
+            let animationSpeed = 500;
+            let isVisualizing = false;
+            const boardElement = document.getElementById('board');
+            const boardSizeInput = document.getElementById('boardSize');
+            const startButton = document.getElementById('startButton');
+            const resetButton = document.getElementById('resetButton');
+            const speedSlider = document.getElementById('speed');
+            const speedValue = document.getElementById('speedValue');
+
+            boardSizeInput.addEventListener('change', (event) => {
+                boardSize = parseInt(event.target.value);
+                createBoard(boardSize);
+            });
+
+            speedSlider.addEventListener('input', (event) => {
+                animationSpeed = parseInt(event.target.value);
+                speedValue.textContent = animationSpeed + 'ms';
+            });
+
+            startButton.addEventListener('click', () => {
+                if (!isVisualizing) {
+                    startVisualization();
+                }
+            });
+
+            resetButton.addEventListener('click', () => {
+                if (!isVisualizing) {
+                    clearBoard();
+                }
+            });
+
+            function createBoard(size) {
+                boardElement.innerHTML = '';
+                boardElement.style.gridTemplateColumns = `repeat(${size}, 50px)`;
+                boardElement.style.gridTemplateRows = `repeat(${size}, 50px)`;
+
+                for (let i = 0; i < size * size; i++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    
+                    const row = Math.floor(i / size);
+                    const col = i % size;
+
+                    if ((row + col) % 2 === 0) {
+                        cell.classList.add('white');
+                    } else {
+                        cell.classList.add('black');
+                    }
+
+                    boardElement.appendChild(cell);
+                }
+            }
+
+
+
+            function visualizePlacement(row, col, isPlacing) {
+                const cells = document.querySelectorAll('.cell');
+                const cell = cells[row * boardSize + col];
+                cell.textContent = isPlacing ? '♛' : '';
+                cell.classList.toggle('queen', isPlacing);
+            }
+
+            function highlightCell(row, col, status) {
+                const cells = document.querySelectorAll('.cell');
+                const cell = cells[row * boardSize + col];
+                
+                // Remove previous highlighting
+                cell.classList.remove('considering', 'rejected');
+                
+                if (status === 'considering') {
+                    cell.classList.add('considering');
+                } else if (status === 'rejected') {
+                    cell.classList.add('rejected');
+                    // Remove rejected highlighting after animation
+                    setTimeout(() => {
+                        cell.classList.remove('rejected');
+                    }, 600);
+                } else if (status === 'clear') {
+                    // Clear all highlighting
+                    cell.classList.remove('considering', 'rejected');
+                }
+                
+
+            }
+
+            function clearBoard() {
+                const cells = document.querySelectorAll('.cell');
+                cells.forEach(cell => {
+                    cell.textContent = '';
+                    cell.classList.remove('queen', 'considering', 'rejected');
+                });
+            }
+
+            function sleep(ms) {
+                return new Promise(resolve => setTimeout(resolve, ms));
+            }
+
+            async function solveNQueens(board, row) {
+                if (row === boardSize) {
+                    return true;
+                }
+
+                for (let col = 0; col < boardSize; col++) {
+                    // Show considering this cell
+                    highlightCell(row, col, 'considering');
+                    await sleep(animationSpeed);
+
+                    if (isValid(board, row, col)) {
+                        // Place queen
+                        board[row] = col;
+                        visualizePlacement(row, col, true);
+                        await sleep(animationSpeed);
+
+                        if (await solveNQueens(board, row + 1)) {
+                            return true;
+                        }
+
+                        // Backtrack - this solution path failed
+                        board[row] = -1;
+                        visualizePlacement(row, col, false);
+                        
+                        // Show red blink for rejected solution path
+                        highlightCell(row, col, 'rejected');
+                        await sleep(animationSpeed);
+                        
+                        // Wait a bit more for the red blink to be visible
+                        await sleep(200);
+                        
+                        // Clear highlighting after backtracking
+                        highlightCell(row, col, 'clear');
+                        
+                    } else {
+                        // Cell is invalid
+                        highlightCell(row, col, 'rejected');
+                        await sleep(animationSpeed);
+                        
+                        // Clear highlighting after showing rejection
+                        highlightCell(row, col, 'clear');
+                    }
+                }
+                return false;
+            }
+
+            function isValid(board, row, col) {
+                for (let i = 0; i < row; i++) {
+                    if (board[i] === col || 
+                        board[i] - i === col - row || 
+                        board[i] + i === col + row) {
+                        return false;
+                    }
+                }
+                return true;
+            }
+
+            async function startVisualization() {
+                if (isVisualizing) return;
+                
+                isVisualizing = true;
+                startButton.disabled = true;
+                resetButton.disabled = true;
+                
+                clearBoard();
+                const board = Array(boardSize).fill(-1);
+                
+                try {
+                    const hasSolution = await solveNQueens(board, 0);
+                    
+                    if (hasSolution) {
+                        alert(`Successfully placed ${boardSize} queens on the board!`);
+                    } else {
+                        alert(`No solution found for the ${boardSize} board size.`);
+                    }
+                } finally {
+                    isVisualizing = false;
+                    startButton.disabled = false;
+                    resetButton.disabled = false;
+                }
+            }
+
+            createBoard(boardSize);
+        });
+    </script>
+</body>
+</html>
+
